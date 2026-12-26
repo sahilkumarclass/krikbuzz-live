@@ -42,6 +42,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, ApiErrorWriter errors) throws Exception {
+        String[] frontend = {"/", "/index.html", "/ball.svg", "/stadium.webp", "/assets/**",
+                "/match/*", "/match/*/chat", "/match/*/scorecard"};
         return http
                 // Bearer tokens are never sent automatically by a browser, so there is no CSRF vector to protect.
                 .csrf(AbstractHttpConfigurer::disable)
@@ -49,6 +51,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, frontend).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, frontend).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/matches/*/predictions/me").authenticated()

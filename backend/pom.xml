@@ -91,4 +91,36 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <!-- scripts/build-jar.sh builds the React assets before activating this profile. -->
+    <profile>
+      <id>server-jar</id>
+      <build>
+        <directory>${project.basedir}/target/server</directory>
+        <resources>
+          <resource>
+            <directory>src/main/resources</directory>
+            <filtering>false</filtering>
+            <includes>
+              <include>application.yml</include>
+              <include>db/migration/**</include>
+            </includes>
+          </resource>
+          <resource>
+            <directory>${project.basedir}/../frontend/dist</directory>
+            <targetPath>static</targetPath>
+            <filtering>false</filtering>
+            <includes>
+              <include>index.html</include>
+              <include>ball.svg</include>
+              <include>stadium.webp</include>
+              <include>assets/*.js</include>
+              <include>assets/*.css</include>
+              <include>assets/*.woff2</include>
+            </includes>
+          </resource>
+        </resources>
+      </build>
+    </profile>
+  </profiles>
 </project>
