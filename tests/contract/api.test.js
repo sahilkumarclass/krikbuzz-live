@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { api, assertContiguous, BASE_URL, match, MATCH, newUser, signup } from '../lib/client.js';
+import { api, assertContiguous, BASE_URL, finishSignup, match, MATCH, newUser, signup } from '../lib/client.js';
 
 const base = `/api/matches/${MATCH}`;
 
@@ -10,12 +10,18 @@ test('GET /api/health is exactly {"status":"ok"}', async () => {
   assert.deepEqual(res.json, { status: 'ok' });
 });
 
-test('signup returns a token and a FAN user without the password hash', async () => {
+test('signup returns a verified FAN session only after email confirmation', async () => {
+  assert.ok(process.env.MAILPIT_URL, 'Set MAILPIT_URL to run signup tests.');
   const user = newUser('  Sahil   Kumar ');
-  const res = await api('POST', '/api/auth/signup', { body: { ...user, email: user.email.toUpperCase(), role: 'ADMIN' } });
-  assert.equal(res.status, 201);
+  const pending = await api('POST', '/api/auth/signup', { body: { ...user, email: user.email.toUpperCase(), role: 'ADMIN' } });
+  assert.equal(pending.status, 202);
+  assert.equal(pending.json.token, undefined);
+  assert.equal(pending.json.code, undefined);
+  const res = await finishSignup(pending.json);
+  assert.equal(res.status, 200);
   assert.equal(typeof res.json.token, 'string');
-  assert.deepEqual(Object.keys(res.json.user).sort(), ['email', 'id', 'name', 'role']);
+  assert.deepEqual(Object.keys(res.json.user).sort(), ['email', 'emailVerified', 'id', 'name', 'role']);
+  assert.equal(res.json.user.emailVerified, true);
   assert.equal(res.json.user.role, 'FAN', 'a role in the request must be ignored');
   assert.equal(res.json.user.email, user.email, 'email is normalised');
   assert.equal(res.json.user.name, 'Sahil Kumar');

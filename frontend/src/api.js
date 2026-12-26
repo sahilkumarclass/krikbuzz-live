@@ -19,7 +19,7 @@ export async function api(path, { method, body, token, signal } = {}) {
   if (!res.ok || data === null) {
     if (token && res.status === 401) window.dispatchEvent(new CustomEvent('session-expired', { detail: token }))
     throw Object.assign(new Error(data?.message || 'The match server is unavailable. Please try again.'), {
-      status: res.status, code: data?.code,
+      status: res.status, code: data?.code, retryAfter: Number(res.headers.get('Retry-After')) || 0,
     })
   }
   return data

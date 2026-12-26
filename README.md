@@ -38,8 +38,19 @@ Open `.env` in your editor and fill in the existing entries.
 | --- | --- |
 | `CRICKET_DATA_API_KEY` | Required to load matches. Use your [CricketData subscription](https://cricketdata.org/subscriptions.aspx) key. |
 | `GEMINI_API_KEY` | Required for the default chat moderator. Scores, chat history and **Ask the match** work without it. |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Required to send verification codes for signup and first-time verification of existing fan accounts. |
 
 Keep provider keys in the server environment. The frontend only calls Krikbuzz. Never commit `.env`, SSH private keys or database exports.
+
+#### Set up the Gmail sender
+
+Enable [2-Step Verification](https://support.google.com/accounts/answer/185833) on the sending Google account. Create a [Google app password](https://myaccount.google.com/apppasswords) for Krikbuzz, then run this command on the machine hosting the API.
+
+```bash
+./scripts/setup-gmail.sh
+```
+
+Enter the sender address and the app password at the prompts. The script hides the password, removes spaces and updates only the Gmail entries in the root `.env`. Keep your normal Google password private. Restart Spring Boot after changing credentials. Spring's JavaMailSender connects to [Gmail SMTP](https://developers.google.com/workspace/gmail/imap/imap-smtp) on port 587 with STARTTLS.
 
 ### 3. Start and verify
 
@@ -99,8 +110,9 @@ flowchart LR
     UI["React dashboard"] -->|REST and WebSocket| API["Spring Boot"]
     API -->|Fixtures and scores| Feed["CricketData"]
     API -->|Message moderation| AI["AI provider"]
+    API -->|Verification codes| Gmail["Gmail SMTP"]
     API -->|Accounts, chat and scores| DB[("PostgreSQL")]
-    API <-->|Chat events and rate limits| Cache[("Redis")]
+    API <-->|Verification, chat and limits| Cache[("Redis")]
 ```
 
 **Ask the match** answers questions about the score, schedule, venue and series using the selected fixture and saved match details.
@@ -121,14 +133,25 @@ The application budgets 100 hits per rolling 24 hours. Early refreshes and extra
 
 The feed provides match snapshots without individual deliveries. The legacy ball generator runs only under the `simulator-test` Spring profile.
 
+## Email verification and passwords
+
+1. Submit a display name, email and password. New passwords require at least 15 characters and must fit within bcrypt's 72-byte limit. The API rejects predictable patterns and passwords containing the email address. The signup form also checks that both password entries match.
+2. Enter the six-digit code from the email in the browser that requested it. Each code lasts **10 minutes** and allows **five guesses**. Request a replacement after 60 seconds. Only the latest challenge is valid.
+3. Successful verification consumes the code, records the verification time in PostgreSQL and starts a signed-in session. Pending signups live in Redis with a password hash and a keyed code digest. A failed or abandoned signup creates no user.
+
+Before upgrading an existing installation, configure Gmail. Existing fan sessions from older versions expire on upgrade. Fans sign in with their existing password and verify once. Already verified fans and the provisioned administrator can sign in without a code. A user who cannot access the original mailbox cannot complete that verification.
+
 ## API reference
 
-Use [Swagger UI](http://localhost:8088/api/docs) or the [OpenAPI document](http://localhost:8088/api/docs/openapi) on the default development backend. Replace `{id}` with a match ID from `GET /api/matches`. For signed-in requests, send the `token` returned by signup or login in the `Authorization: Bearer <token>` header.
+Use [Swagger UI](http://localhost:8088/api/docs) or the [OpenAPI document](http://localhost:8088/api/docs/openapi) on the default development backend. Replace `{id}` with a match ID from `GET /api/matches`. For signed-in requests, send the `token` returned by verification or login in the `Authorization: Bearer <token>` header.
 
 | Method and path | Access | Action |
 | --- | --- | --- |
 | `GET /api/health`, `GET /api/time` | Public | Check the API or read server time in epoch milliseconds |
-| `POST /api/auth/signup`, `POST /api/auth/login` | Public | Create an account or sign in |
+| `POST /api/auth/signup` | Public | Send `name`, `email` and `password`. A `202` response contains a `verificationId` and timing information. |
+| `POST /api/auth/verify-email` | Public | Send `email`, `verificationId` and a six-digit `code` string. Returns the session on success. |
+| `POST /api/auth/resend-verification` | Public | Send `email` and `verificationId`. Use the new ID from the `202` response. |
+| `POST /api/auth/login` | Public | Send `email` and `password`. Returns a session or a `202` email challenge. |
 | `GET /api/auth/me`, `POST /api/auth/logout` | Signed in | Read the current profile or revoke the token |
 | `GET /api/matches`, `GET /api/matches/{id}` | Public | List fixtures or read one match |
 | `GET /api/matches/{id}/scorecard` | Public | Read the score and any saved details |
@@ -161,6 +184,8 @@ npm run e2e
 
 Use `PLAYWRIGHT_CHANNEL=chrome` to select an installed Chrome browser or `FRONTEND_URL=http://localhost:8080` to test the packaged app.
 
+The email browser test and signup contract tests require a separate test deployment with its SMTP server pointed at Mailpit. Set `MAILPIT_URL` to that inbox's HTTP URL for the test runner. Leave it unset during ordinary browser testing to skip the signup test. The Java authentication tests capture messages in memory.
+
 ## Deployment
 
 Build the frontend and backend together with [the packaging script](scripts/build-jar.sh).
@@ -183,6 +208,8 @@ For a separate static deployment, serve `frontend/dist/` after the frontend buil
 | Symptom | What to check |
 | --- | --- |
 | Health check succeeds but scores are unavailable | Verify `CRICKET_DATA_API_KEY` in the backend environment, restart Spring Boot and check `GET /api/matches`. |
+| The API returns `503 EMAIL_UNAVAILABLE` | Check the sender account, app password and outbound SMTP access to `smtp.gmail.com:587`. Restart the backend after changing credentials. |
+| The code expired or was rejected | Use the most recent email in the tab that requested it. Start again if the challenge expired or Redis restarted. |
 | Chat returns `503 AI_UNAVAILABLE` | Check the moderator's API key, model and provider quota. Restart the backend after changing settings. |
 | Chat history loads but live messages lag | Check `FRONTEND_ORIGIN`, use `localhost` for development and verify that the proxy forwards WebSocket upgrades on `/ws`. |
 | A request returns `429` | Check the error code and `Retry-After` header. Chat limits, the CricketData cooldown and the daily budget are independent. |

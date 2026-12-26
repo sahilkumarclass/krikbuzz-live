@@ -12,7 +12,7 @@ npm --prefix frontend run build
 
 build=backend/target/server
 "${JAVA_HOME:+$JAVA_HOME/bin/}jar" tf "$build/krikbuzz.jar" > "$build/contents.txt"
-for resource in static/index.html application.yml db/migration/V3__cricket_data.sql; do
+for resource in static/index.html application.yml db/migration/V3__cricket_data.sql db/migration/V4__email_verification.sql; do
   grep -Fxq "BOOT-INF/classes/$resource" "$build/contents.txt" || {
     echo "Missing server resource: $resource" >&2
     exit 1
@@ -26,5 +26,5 @@ chmod 644 dist/krikbuzz.jar
 COPYFILE_DISABLE=1 tar -czf dist/krikbuzz-server.tar.gz \
   -C "$PWD/dist" krikbuzz.jar \
   -C "$PWD/infrastructure/server" compose.yaml SERVER.md \
-  -C "$PWD" .env.example scripts/setup-env.sh
+  -C "$PWD" .env.example scripts/setup-env.sh scripts/setup-gmail.sh
 echo "Built dist/krikbuzz.jar and dist/krikbuzz-server.tar.gz"

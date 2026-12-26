@@ -1,6 +1,6 @@
 # Krikbuzz server
 
-The executable `krikbuzz.jar` includes React, the Spring Boot API, WebSockets and the PostgreSQL migrations. The browser uses one origin for everything. The server needs outbound HTTPS access to CricketData and, for chat moderation, your AI provider.
+The executable `krikbuzz.jar` includes React, the Spring Boot API, WebSockets and the PostgreSQL migrations. The browser uses one origin for everything. The server needs outbound HTTPS access to CricketData and your AI provider, plus outbound STARTTLS access to `smtp.gmail.com:587` for email verification.
 
 ## Install on a Linux VM with Docker Compose
 
@@ -11,8 +11,11 @@ mkdir -p ~/krikbuzz
 cd ~/krikbuzz
 tar -xzf ~/krikbuzz-server.tar.gz
 ./scripts/setup-env.sh
+./scripts/setup-gmail.sh
 nano .env
 ```
+
+Use a sending Google account with [2-Step Verification](https://support.google.com/accounts/answer/185833). Enter its address and a [Google app password](https://myaccount.google.com/apppasswords) at the hidden password prompt. The script saves them in `.env` as `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`. Configure these **before upgrading**. Existing fans sign in again and verify their email once. Without a working sender, new signups and unverified fan logins cannot complete.
 
 Set `CRICKET_DATA_API_KEY` for match scores and `GEMINI_API_KEY` for moderated chat. Set `FRONTEND_ORIGIN` to the exact browser origin including the scheme and any nonstandard port, with no trailing slash. For an SSH tunnel use `http://localhost:8080`. For a public site use your HTTPS origin, for example `https://cricket.example.com`. Keep the generated passwords and JWT secret private.
 
@@ -35,6 +38,7 @@ With Java 21, a PostgreSQL database and Redis already available, set the followi
 - `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 - `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` if required
 - `JWT_SECRET` with at least 32 random bytes, `FRONTEND_ORIGIN`, `CRICKET_DATA_API_KEY` and `GEMINI_API_KEY`
+- `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` for email verification
 
 Run `java -jar krikbuzz.jar`. The application listens on port 8080 by default. Set `SERVER_PORT` to change it. The separate management port defaults to 9090.
 

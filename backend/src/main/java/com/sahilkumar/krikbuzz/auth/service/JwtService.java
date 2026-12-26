@@ -26,6 +26,7 @@ public class JwtService {
                 .issuer(SecurityConfig.ISSUER).subject(user.getId().toString()).id(UUID.randomUUID().toString())
                 .issuedAt(now).expiresAt(now.plusMillis(props.jwt().expirationMs()))
                 .claim("role", user.getRole().name()).claim("name", user.getName())
+                .claim("email_verified", user.getEmailVerifiedAt() != null)
                 .build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

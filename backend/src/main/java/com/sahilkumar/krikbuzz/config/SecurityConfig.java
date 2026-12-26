@@ -53,7 +53,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, frontend).permitAll()
                         .requestMatchers(HttpMethod.HEAD, frontend).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login",
+                                "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/matches/*/predictions/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/**", "/ws").permitAll()
@@ -107,6 +108,10 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(ISSUER),
+                // A token issued before email verification was introduced cannot bypass the new login step.
+                jwt -> "ADMIN".equals(jwt.getClaimAsString("role")) || Boolean.TRUE.equals(jwt.getClaim("email_verified"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Verify your email", null)),
                 jwt -> jwt.getId() == null || revocations.isRevoked(jwt.getId())
                         ? OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Token revoked", null))
                         : OAuth2TokenValidatorResult.success()));

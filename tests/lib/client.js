@@ -31,15 +31,42 @@ export async function api(method, path, { body, token, base = BASE_URL, headers 
 }
 
 export const newUser = (name = 'Test Fan') => ({
-  email: `fan-${randomUUID()}@example.com`,
+  email: `fan-${randomUUID()}@example.test`,
   password: 'SecurePassword123!',
   name,
 });
 
+/** Auth flows must run against an isolated SMTP inbox, never a developer's Gmail account. */
+export async function inboxCode(email) {
+  const inbox = process.env.MAILPIT_URL;
+  if (!inbox || !email.endsWith('@example.test')) throw new Error('Configure a test Mailpit inbox.');
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const res = await fetch(new URL('/api/v1/messages', inbox));
+    const { messages } = await res.json();
+    const message = messages.find(m => m.To.some(address => address.Address === email));
+    if (message) {
+      const data = await (await fetch(new URL('/api/v1/message/' + message.ID, inbox))).json();
+      const code = data.Text.match(/\b[0-9]{6}\b/);
+      if (code) return code[0];
+    }
+    await sleep(150);
+  }
+  throw new Error('No verification code arrived in the test inbox.');
+}
+
+export async function finishSignup(challenge) {
+  const { email, verificationId } = challenge;
+  const code = await inboxCode(email);
+  return api('POST', '/api/auth/verify-email', { body: { email, verificationId, code } });
+}
+
 export async function signup(name) {
+  if (!process.env.MAILPIT_URL) throw new Error('Set MAILPIT_URL to run signup tests.');
   const user = newUser(name);
-  const res = await api('POST', '/api/auth/signup', { body: user });
-  if (res.status !== 201) throw new Error(`signup failed: ${res.status} ${res.text}`);
+  const pending = await api('POST', '/api/auth/signup', { body: user });
+  if (pending.status !== 202) throw new Error(`Signup failed: ${pending.status}`);
+  const res = await finishSignup(pending.json);
+  if (res.status !== 200) throw new Error(`Verification failed: ${res.status}`);
   return { ...user, token: res.json.token, id: res.json.user.id };
 }
 
