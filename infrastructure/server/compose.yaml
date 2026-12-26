@@ -1,0 +1,51 @@
+name: krikbuzz
+services:
+  app:
+    image: eclipse-temurin:21-jre-alpine
+    user: "10001:10001"
+    restart: unless-stopped
+    working_dir: /app
+    command: ["java", "-Xmx1024m", "-jar", "/app/krikbuzz.jar"]
+    volumes:
+      - ./krikbuzz.jar:/app/krikbuzz.jar:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      SERVER_PORT: 8080
+      MANAGEMENT_SERVER_ADDRESS: 127.0.0.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-krikbuzz}
+      POSTGRES_USER: ${POSTGRES_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup-env.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
