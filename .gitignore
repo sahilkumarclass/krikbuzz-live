@@ -1,5 +1,41 @@
+# Local configuration. Keep only the sanitized setup template.
 .env
+.env.*
+.envrc
+*.env
+!/.env.example
+application-local.yml
+application-local.yaml
+application-local.properties
+.npmrc
+
+# Credentials and signing keys
+secrets/
+credentials.json
+service-account*.json
 *.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+
+# Local data, exports and backups. SQL migrations stay tracked.
+*.dump
+*.sql.gz
+*.sqlite*
+*.db
+*.rdb
+*.aof
+*.bak
+*.log
+*.hprof
+pgdata/
+backups/
+
+# Build outputs and test reports
 target/
 node_modules/
 dist/
@@ -7,8 +43,10 @@ dev-dist/
 coverage/
 test-results/
 playwright-report/
+
+# Local tooling
+.github/modernize/
 .idea/
 .vscode/
 *.iml
 .DS_Store
-*.log

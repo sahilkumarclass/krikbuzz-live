@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sahilkumar.krikbuzz.ball.dto.BallEvent;
 import com.sahilkumar.krikbuzz.cricket.DeliveryOutcome;
 import com.sahilkumar.krikbuzz.cricket.WicketType;
+import com.sahilkumar.krikbuzz.leaderboard.LeaderboardEntry;
 import com.sahilkumar.krikbuzz.leaderboard.LeaderboardService;
 import com.sahilkumar.krikbuzz.prediction.service.SettlementService;
 import java.time.Duration;
@@ -120,7 +121,11 @@ class PredictionIT extends IntegrationTest {
         bowl(DOT, DOT, DOT, DOT, DOT, DOT, DOT, DOT, DOT, DOT, DOT);
         awaitSettled(last);
         leaderboard.refreshCache(MATCH);
-        assertThat(leaderboard.top(MATCH)).isEqualTo(leaderboard.topFromDatabase(MATCH, 50));
+        // Read more pages than the pool size to catch leaked JDBC result streams.
+        List<LeaderboardEntry> expected = leaderboard.topFromDatabase(MATCH, 50);
+        for (int i = 0; i < 20; i++) {
+            assertThat(leaderboard.top(MATCH)).isEqualTo(expected);
+        }
         redis.delete("leaderboard:demo");
         assertThat(leaderboard.top(MATCH)).isEqualTo(leaderboard.topFromDatabase(MATCH, 50));
         assertThat(redis.hasKey("leaderboard:demo")).isTrue();

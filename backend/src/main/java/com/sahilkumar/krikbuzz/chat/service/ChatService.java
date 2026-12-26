@@ -8,7 +8,7 @@ import com.sahilkumar.krikbuzz.common.Exceptions.DependencyUnavailableException;
 import com.sahilkumar.krikbuzz.common.Exceptions.MatchNotFoundException;
 import com.sahilkumar.krikbuzz.common.SlidingWindowRateLimiter;
 import com.sahilkumar.krikbuzz.config.AppProperties;
-import com.sahilkumar.krikbuzz.match.repository.MatchRepository;
+import com.sahilkumar.krikbuzz.feed.MatchChannels;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +26,7 @@ public class ChatService {
     private static final int MAX_PAGE = 100;
 
     private final AppProperties props;
-    private final MatchRepository matches;
+    private final MatchChannels matches;
     private final SlidingWindowRateLimiter limiter;
     private final LocalAbuseFilter localFilter;
     private final ModerationService moderation;

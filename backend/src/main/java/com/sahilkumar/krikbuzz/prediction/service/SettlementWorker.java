@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /** Runs off the simulator thread so that settling many predictions cannot delay the next ball. */
 @Slf4j
+@Profile("simulator-test")
 @Component
 @ConditionalOnRole("simulator")
 @RequiredArgsConstructor

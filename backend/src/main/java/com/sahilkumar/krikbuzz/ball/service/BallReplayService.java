@@ -4,7 +4,7 @@ import com.sahilkumar.krikbuzz.ball.dto.BallEvent;
 import com.sahilkumar.krikbuzz.ball.repository.BallHistoryDao;
 import com.sahilkumar.krikbuzz.common.Exceptions.InvalidSequenceException;
 import com.sahilkumar.krikbuzz.common.Exceptions.MatchNotFoundException;
-import com.sahilkumar.krikbuzz.match.repository.MatchRepository;
+import com.sahilkumar.krikbuzz.feed.MatchChannels;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ public class BallReplayService {
 
     private final BallHistoryDao history;
     private final BallEventMapper mapper;
-    private final MatchRepository matches;
+    private final MatchChannels matches;
 
     public long latestSeq(String matchId) {
         return matches.findLastSeq(matchId).orElseThrow(() -> new MatchNotFoundException(matchId));

@@ -97,7 +97,7 @@ public class LeaderboardService {
     private List<LeaderboardEntry> hydrate(String matchId, List<String> ids) {
         Map<String, LeaderboardEntry> byId = jdbc.sql("select 0 as rank, " + COLUMNS + " and l.user_id in (:ids)")
                 .param("match", matchId).param("ids", ids.stream().map(UUID::fromString).toList())
-                .query(LeaderboardEntry.class).stream()
+                .query(LeaderboardEntry.class).list().stream()
                 .collect(Collectors.toMap(LeaderboardEntry::userId, Function.identity()));
         List<LeaderboardEntry> result = new ArrayList<>();
         for (String id : ids) {

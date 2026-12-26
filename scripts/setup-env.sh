@@ -20,4 +20,4 @@ sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
     -e "s|^VAPID_PRIVATE_KEY=.*|VAPID_PRIVATE_KEY=$private|" \
     -e "s|^GRAFANA_PASSWORD=.*|GRAFANA_PASSWORD=$(openssl rand -hex 12)|" \
     .env.example > .env
-echo "Created .env. The admin password is in it. Add GEMINI_API_KEY to enable chat and AI commentary."
+echo "Created .env. The admin password is in it. Set CRICKET_DATA_API_KEY for matches. Add GEMINI_API_KEY to enable chat posting."

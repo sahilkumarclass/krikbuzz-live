@@ -44,6 +44,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 /** One application context on real PostgreSQL and Redis. The scheduler is off; tests bowl each ball themselves. */
+@org.springframework.test.context.ActiveProfiles("simulator-test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "krikbuzz.roles=api,simulator,ai-worker,outbox", "krikbuzz.simulator.enabled=false", "krikbuzz.jwt.secret=" + IntegrationTest.SECRET,
         "krikbuzz.admin.email=admin@test.local", "krikbuzz.admin.password=integration-admin", "management.server.port=0",
