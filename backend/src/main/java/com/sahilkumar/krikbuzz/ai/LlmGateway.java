@@ -68,6 +68,11 @@ public class LlmGateway {
         return clientFor(useCase).isPresent();
     }
 
+    /** False while the circuit is open, so background work can wait instead of failing jobs it has not tried. */
+    public boolean isAvailable(UseCase useCase) {
+        return isConfigured(useCase) && breakers.circuitBreaker(useCase.key()).getState() != CircuitBreaker.State.OPEN;
+    }
+
     /** @throws AiUnavailableException for every failure: not configured, timeout, rate limit, open circuit */
     public String call(UseCase useCase, String system, String user, int maxTokens) {
         LlmClient client = clientFor(useCase).orElseThrow(() -> new AiUnavailableException("AI is not available right now."));

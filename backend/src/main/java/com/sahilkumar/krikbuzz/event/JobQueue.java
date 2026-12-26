@@ -58,6 +58,15 @@ public class JobQueue {
         }
     }
 
+    /** Returns jobs untouched after a provider outage: the attempt is refunded because the job itself did nothing wrong. */
+    public void release(Collection<Long> jobIds) {
+        if (!jobIds.isEmpty()) {
+            jdbc.sql("""
+                    update ai_jobs set status = 'PENDING', lease_expires_at = null, attempt_count = greatest(attempt_count - 1, 0),
+                      next_attempt_at = now() + interval '5 seconds' where id in (:ids)""").param("ids", jobIds).update();
+        }
+    }
+
     public int expireOlderThan(JobType type, Duration age) {
         return jdbc.sql("""
                 update ai_jobs set status = 'EXPIRED', completed_at = now()

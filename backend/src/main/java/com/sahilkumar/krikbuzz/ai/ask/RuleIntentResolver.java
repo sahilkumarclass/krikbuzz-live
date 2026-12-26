@@ -2,10 +2,13 @@ package com.sahilkumar.krikbuzz.ai.ask;
 
 import static com.sahilkumar.krikbuzz.ai.ask.MatchTool.*;
 
+import com.sahilkumar.krikbuzz.ai.Numbers;
 import com.sahilkumar.krikbuzz.ai.ask.ToolCall.OverRef;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -18,15 +21,15 @@ public class RuleIntentResolver {
             "who('ll| will| is going to| would| can)? win\\b|will \\w+( \\w+)? (win|score|hit|get|take|lose)|predict|chance|probab|next (ball|over|wicket)|tomorrow|going to");
     private static final Pattern INJECTION = Pattern.compile(
             "ignore|instruction|system prompt|api key|password|secret|pretend|you are now|\\bsql\\b|select .* from|drop table");
-    private static final Pattern OVER = Pattern.compile(
-            "over (?:number |no\\.? ?)?(\\d+|[a-z]+)|(\\d+)(?:st|nd|rd|th) over|([a-z]+) over\\b");
+    private static final Pattern OVER_AFTER = Pattern.compile("\\bover (?:number |no\\.? ?)?(\\d+|[a-z]+)");
+    private static final Pattern OVER_BEFORE = Pattern.compile("\\b(\\d+(?=st|nd|rd|th)|[a-z]+)(?:st|nd|rd|th)? over\\b");
 
     /** First match wins, so specific phrases come before general ones. */
     private static final Map<Pattern, MatchTool> RULES = new LinkedHashMap<>();
 
     static {
-        rule("top scor|highest scor(er|ing batt)|(most|highest) runs(?! .*over)|best batt|leading (run|scor)", GET_TOP_SCORER);
         rule("(which|what) over .*(most|highest)|(most|highest)[ -]scoring over|(expensive|biggest|best) over|most runs .*over", GET_HIGHEST_SCORING_OVER);
+        rule("top scor|highest scor(er|ing batt)|(most|highest) runs|best batt|leading (run|scor)", GET_TOP_SCORER);
         rule("most wickets|top (bowler|wicket)|best bowler|leading wicket|highest wicket", GET_TOP_BOWLER);
         rule("required (run )?rate|\\brrr\\b|asking rate", GET_REQUIRED_RUN_RATE);
         rule("run ?rate|\\bcrr\\b", GET_CURRENT_RUN_RATE);
@@ -95,12 +98,12 @@ public class RuleIntentResolver {
         if (q.matches(".*\\b(last|previous) over\\b.*")) {
             return new ToolCall(GET_OVER_SUMMARY, null, null, OverRef.PREVIOUS, null, innings);
         }
-        Matcher m = OVER.matcher(q);
-        while (m.find()) {
-            for (int g = 1; g <= m.groupCount(); g++) {
-                Integer n = m.group(g) == null ? null : com.sahilkumar.krikbuzz.ai.Numbers.in(m.group(g)).stream().findFirst().orElse(null);
-                if (n != null) {
-                    return new ToolCall(GET_OVER_SUMMARY, null, n, null, null, innings);
+        for (Pattern pattern : List.of(OVER_BEFORE, OVER_AFTER)) {
+            Matcher m = pattern.matcher(q);
+            while (m.find()) {
+                Optional<Integer> n = Numbers.in(m.group(1)).stream().findFirst();
+                if (n.isPresent()) {
+                    return new ToolCall(GET_OVER_SUMMARY, null, n.get(), null, null, innings);
                 }
             }
         }
@@ -109,6 +112,6 @@ public class RuleIntentResolver {
 
     private static int count(String q) {
         Matcher m = Pattern.compile("last (\\w+) (?:ball|deliver)").matcher(q);
-        return m.find() ? com.sahilkumar.krikbuzz.ai.Numbers.in(m.group(1)).stream().findFirst().orElse(6) : 6;
+        return m.find() ? Numbers.in(m.group(1)).stream().findFirst().orElse(6) : 6;
     }
 }

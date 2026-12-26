@@ -3,6 +3,7 @@ package com.sahilkumar.krikbuzz.ai.commentary;
 import com.sahilkumar.krikbuzz.ai.Numbers;
 import com.sahilkumar.krikbuzz.ball.service.TemplateCommentary;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -47,7 +48,7 @@ public final class CommentaryValidator {
         }
 
         int total = f.batRuns() + f.extraRuns();
-        Set<Integer> allowed = new HashSet<>(Set.of(f.batRuns(), f.extraRuns(), total));
+        Set<Integer> allowed = new HashSet<>(List.of(f.batRuns(), f.extraRuns(), total));
         // "one" is ordinary English and "zero" is true of anything not scored; neither can smuggle in a statistic.
         allowed.add(0);
         allowed.add(1);

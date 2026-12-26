@@ -43,7 +43,7 @@ public class CommentaryWorker {
 
     @Scheduled(fixedDelay = 500, scheduler = "aiScheduler")
     void tick() {
-        if (System.nanoTime() - nextRunNanos < 0 || !llm.isConfigured(UseCase.COMMENTARY)) {
+        if (System.nanoTime() - nextRunNanos < 0 || !llm.isAvailable(UseCase.COMMENTARY)) {
             return;
         }
         if (runBatch()) {
@@ -63,7 +63,7 @@ public class CommentaryWorker {
         try {
             lines = writer.write(store.facts(matchId, batch.stream().map(Job::ballSeq).toList()));
         } catch (AiUnavailableException e) {
-            jobs.retryLater(batch.stream().map(Job::id).toList()); // an outage never uses up a ball's chances
+            jobs.release(batch.stream().map(Job::id).toList());
             return;
         }
         List<Long> retry = new ArrayList<>();

@@ -15,11 +15,15 @@ import org.springframework.stereotype.Component;
 public class LocalAbuseFilter {
 
     /** Matched as whole words after normalisation. */
-    private static final Pattern WORDS = Pattern.compile("\\b(" + String.join("|", List.of(
+    private static final String TERMS = String.join("|", List.of(
             "f+u+c+k+(e+r+s?|i+n+g?|e+d)?", "motherf\\w+", "m+c+b+c+", "b+i+t+c+h+(es)?", "c+u+n+t+s?", "a+s+s+h+o+l+e+s?",
             "wh+o+r+e+s?", "s+l+u+t+s?", "n+i+g+g+(a|e+r)s?", "f+a+g+(g+o+t+)?s?", "retards?",
             "ch+u+t+i+y+[ae]+(pa)?", "m+a+d+a+r+ch+o+d+", "b+e*h+e*n+ch+o+d+", "bh+o+s+[dh]+i*k+e+", "g+a+a*n+d+u+",
-            "r+a+n+d+i+", "h+a+r+a+m+(i|z+a+d+a+)", "l+a+u+d+[aeu]+", "kys")) + ")\\b");
+            "r+a+n+d+i+", "h+a+r+a+m+(i|z+a+d+a+)", "l+a+u+d+[aeu]+", "kys"));
+    private static final Pattern WORDS = Pattern.compile("\\b(" + TERMS + ")\\b");
+    /** "f.u.c.k" or "c h u t i y a": single letters joined by one repeated separator. */
+    private static final Pattern SPELLED_OUT = Pattern.compile("\\b[a-z]([\\s.*_\\-])(?:[a-z]\\1)+[a-z]\\b");
+    private static final Pattern ANYWHERE = Pattern.compile(TERMS);
     private static final Pattern THREATS = Pattern.compile(
             "\\b((i('| wi)?ll|gonna|going to) (kill|rape|stab|murder) (you|u|ur|your)\\b|kill yourself|go die)");
     private static final Pattern DEVANAGARI = Pattern.compile(
@@ -35,9 +39,7 @@ public class LocalAbuseFilter {
         if (WORDS.matcher(plain).find() || THREATS.matcher(plain).find()) {
             return true;
         }
-        // "f.u.c.k" and "c h u t i y a": join runs of single letters split by punctuation or spaces.
-        String joined = Pattern.compile("\\b(?:[a-z][\\s.*_\\-]+){2,}[a-z]\\b").matcher(plain)
-                .replaceAll(m -> m.group().replaceAll("[^a-z]", ""));
-        return !joined.equals(plain) && WORDS.matcher(joined).find();
+        return SPELLED_OUT.matcher(plain).results()
+                .anyMatch(m -> ANYWHERE.matcher(m.group().replaceAll("[^a-z]", "")).find());
     }
 }
