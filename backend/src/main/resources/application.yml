@@ -1,0 +1,158 @@
+spring:
+  application.name: krikbuzz-live
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:krikbuzz}
+    username: ${POSTGRES_USER:krikbuzz}
+    password: ${POSTGRES_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:12}
+      connection-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 1s
+      connect-timeout: 1s
+    # Redis is a cache/bus here, never a repository store.
+    redis.repositories.enabled: false
+  lifecycle.timeout-per-shutdown-phase: 15s
+  jackson:
+    default-property-inclusion: non_null
+    serialization.write-dates-as-timestamps: false
+  servlet.multipart.enabled: false
+  mvc.async.request-timeout: 60s
+  task.execution:
+    mode: force
+    pool: {core-size: 16, max-size: 16, queue-capacity: 500}
+  main.banner-mode: "off"
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: native
+  tomcat:
+    max-http-form-post-size: 64KB
+    max-swallow-size: 256KB
+    max-connections: 20000
+  compression:
+    enabled: true
+    mime-types: application/json
+
+management:
+  # A separate port, never proxied by Nginx.
+  server.port: ${MANAGEMENT_PORT:9090}
+  endpoints.web.exposure.include: health,prometheus,info
+  endpoint.health.probes.enabled: true
+  # Redis being down degrades the service but must not take instances out of rotation.
+  health.redis.enabled: false
+  metrics.tags.application: krikbuzz
+
+springdoc:
+  api-docs.path: /api/docs/openapi
+  swagger-ui.path: /api/docs
+
+logging.pattern.level: "%5p [%X{requestId:-}]"
+
+krikbuzz:
+  roles: ${APP_ROLES:api,simulator,ai-worker,outbox}
+  frontend-origins: ${FRONTEND_ORIGIN:http://localhost,http://localhost:5173}
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  simulator:
+    enabled: ${SIMULATOR_ENABLED:true}
+    interval-ms: ${SIMULATOR_INTERVAL_MS:2000}
+    match-id: ${SIMULATOR_MATCH_ID:demo}
+    # 0 = random seed
+    seed: ${SIMULATOR_SEED:0}
+    # Relative weights per 1000 deliveries
+    weights: {DOT: 325, SINGLE: 330, DOUBLE: 70, TRIPLE: 6, FOUR: 110, SIX: 50, WICKET: 48, WIDE: 30, NO_BALL: 6, BYE: 9, LEG_BYE: 16}
+  prediction:
+    lookahead-overs: 1
+  chat:
+    max-length: 280
+    rate-limit: 5
+    rate-window-ms: 10000
+  websocket:
+    queue-capacity: 512
+    send-timeout-ms: 5000
+    heartbeat-ms: 15000
+    reconcile-ms: 500
+    max-connections: 10000
+  ai:
+    enabled: ${AI_ENABLED:true}
+    provider: ${AI_PROVIDER:gemini}
+    commentary-provider: ${AI_COMMENTARY_PROVIDER:}
+    ask-rate-per-minute: ${AI_ASK_RATE_PER_MINUTE:15}
+    providers:
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
+        model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      groq:
+        base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
+        api-key: ${GROQ_API_KEY:}
+        model: ${GROQ_MODEL:llama-3.1-8b-instant}
+      openrouter:
+        base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api}
+        api-key: ${OPENROUTER_API_KEY:}
+        model: ${OPENROUTER_MODEL:}
+    commentary:
+      min-interval-ms: ${AI_COMMENTARY_INTERVAL_MS:10000}
+      # Requests/day reserved for commentary; pacing is derived from it. 0 = pace by interval only.
+      daily-request-budget: ${AI_COMMENTARY_DAILY_BUDGET:300}
+      max-batch: ${AI_COMMENTARY_MAX_BATCH:150}
+      max-attempts: 4
+      max-age-hours: 6
+  vapid:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances: {moderation: {}, ask: {}, commentary: {}, summary: {}}
+  bulkhead:
+    instances:
+      moderation: {max-concurrent-calls: 24, max-wait-duration: 500ms}
+      ask: {max-concurrent-calls: 16, max-wait-duration: 500ms}
+      commentary: {max-concurrent-calls: 2, max-wait-duration: 0}
+      summary: {max-concurrent-calls: 1, max-wait-duration: 5s}
+  timelimiter:
+    instances:
+      moderation: {timeout-duration: 6s}
+      ask: {timeout-duration: 6s}
+      commentary: {timeout-duration: 45s}
+      summary: {timeout-duration: 30s}
+  retry:
+    configs:
+      default:
+        max-attempts: 2
+        wait-duration: 300ms
+        # Retrying these would only make the fan wait longer for the same outcome.
+        ignore-exceptions:
+          - java.util.concurrent.TimeoutException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+    instances:
+      moderation: {}
+      ask: {}
+      commentary: {max-attempts: 1}
+      summary: {max-attempts: 1}

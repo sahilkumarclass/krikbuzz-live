@@ -1,0 +1,20 @@
+{
+  "name": "krikbuzz-live-tests",
+  "private": true,
+  "type": "module",
+  "description": "Black-box tests against a running Krikbuzz Live deployment (BASE_URL, WS_URL)",
+  "scripts": {
+    "contract": "node --test --test-concurrency=1 contract/",
+    "reconnect": "node --test --test-concurrency=1 websocket/",
+    "integration": "node --test --test-concurrency=1 integration/",
+    "load": "node load/ws-load.js",
+    "e2e": "playwright test -c e2e/playwright.config.js",
+    "mock-llm": "node mock-llm/server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
