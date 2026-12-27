@@ -139,11 +139,19 @@ The feed provides match snapshots without individual deliveries. The legacy ball
 2. Enter the six-digit code from the email in the browser that requested it. Each code lasts **10 minutes** and allows **five guesses**. Request a replacement after 60 seconds. Only the latest challenge is valid.
 3. Successful verification consumes the code, records the verification time in PostgreSQL and starts a signed-in session. Pending signups live in Redis with a password hash and a keyed code digest. A failed or abandoned signup creates no user.
 
-Before upgrading an existing installation, configure Gmail. Existing fan sessions from older versions expire on upgrade. Fans sign in with their existing password and verify once. Already verified fans and the provisioned administrator can sign in without a code. A user who cannot access the original mailbox cannot complete that verification.
+Before upgrading an existing installation, configure Gmail. Fan sessions issued before email verification was introduced expire on upgrade. Fans sign in with their existing password and verify once. Already verified fans and the provisioned administrator can sign in without a code. A user who cannot access the original mailbox cannot complete that verification.
+
+## Browser sessions
+
+Open a copied match link in another tab using the same browser profile and site address. The tabs share a JWT in an HttpOnly cookie. Signing out in one tab signs out the others. The token expires after 24 hours by default. Opening a link does not extend that time or share your login with another person.
+
+After upgrading from tab-only sessions, reload an existing signed-in tab once to move its valid JWT into the cookie. If that tab is closed, sign in again. Keep the same hostname in both tabs, since `localhost` and `127.0.0.1` have separate cookies.
 
 ## API reference
 
-Use [Swagger UI](http://localhost:8088/api/docs) or the [OpenAPI document](http://localhost:8088/api/docs/openapi) on the default development backend. Replace `{id}` with a match ID from `GET /api/matches`. For signed-in requests, send the `token` returned by verification or login in the `Authorization: Bearer <token>` header.
+Use [Swagger UI](http://localhost:8088/api/docs) or the [OpenAPI document](http://localhost:8088/api/docs/openapi) on the default development backend. Replace `{id}` with a match ID from `GET /api/matches`. API clients send the `token` returned by verification or login in the `Authorization: Bearer <token>` header.
+
+The frontend sends `X-Krikbuzz-Session: start` on login and email verification to receive the JWT only in a cookie. It sends `X-Krikbuzz-Session: use` on same-origin requests that require the cookie, including logout. Never include a token in a URL.
 
 | Method and path | Access | Action |
 | --- | --- | --- |
@@ -152,6 +160,7 @@ Use [Swagger UI](http://localhost:8088/api/docs) or the [OpenAPI document](http:
 | `POST /api/auth/verify-email` | Public | Send `email`, `verificationId` and a six-digit `code` string. Returns the session on success. |
 | `POST /api/auth/resend-verification` | Public | Send `email` and `verificationId`. Use the new ID from the `202` response. |
 | `POST /api/auth/login` | Public | Send `email` and `password`. Returns a session or a `202` email challenge. |
+| `POST /api/auth/session` | Browser | Send `X-Krikbuzz-Session: use` to restore the profile and expiry. Returns `204` for guests and `401` for invalid tokens. |
 | `GET /api/auth/me`, `POST /api/auth/logout` | Signed in | Read the current profile or revoke the token |
 | `GET /api/matches`, `GET /api/matches/{id}` | Public | List fixtures or read one match |
 | `GET /api/matches/{id}/scorecard` | Public | Read the score and any saved details |

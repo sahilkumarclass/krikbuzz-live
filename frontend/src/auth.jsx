@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Eye, EyeOff, LogOut, MailCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -7,7 +7,8 @@ import { passwordProblem } from './password'
 import { Modal, Spinner } from './common'
 
 const Session = createContext(null)
-const key = 'krikbuzz.session'
+const legacyKey = 'krikbuzz.session'
+const sessionQuery = { queryKey: ['session'] }
 const challengeKey = 'krikbuzz.emailChallenge'
 
 function savedChallenge() {
@@ -21,9 +22,9 @@ export const useSession = () => useContext(Session)
 
 export function SessionProvider({ children }) {
   const client = useQueryClient()
-  const [token, setToken] = useState(() => sessionStorage.getItem(key))
+  const channel = useRef(null)
   const [challenge, setChallenge] = useState(savedChallenge)
-  const [modal, setModal] = useState(() => challenge && !token ? 'verify' : null)
+  const [modal, setModal] = useState(() => challenge ? 'verify' : null)
   function requestCode(data, signup) {
     const pending = { email: data.email, verificationId: data.verificationId, signup,
       expiresAt: Date.now() + data.expiresInSeconds * 1000, resendAt: Date.now() + data.resendAfterSeconds * 1000 }
@@ -35,43 +36,81 @@ export function SessionProvider({ children }) {
     setChallenge(null)
     sessionStorage.removeItem(challengeKey)
   }
-  const { data: user } = useQuery({
-    queryKey: ['user'], enabled: Boolean(token),
-    queryFn: ({ signal }) => api('/api/auth/me', { token, signal }),
-    retry: false,
-  })
-  function clear() {
-    sessionStorage.removeItem(key)
-    setToken(null)
-    setModal(null)
-    client.removeQueries({ queryKey: ['user'] })
-    client.removeQueries({ queryKey: ['mine'] })
-  }
-  useEffect(() => {
-    const expired = e => {
-      if (e.detail === sessionStorage.getItem(key)) {
-        clear()
-        toast.error('Your session expired. Please sign in again.')
+  const { data: session, isPending: restoring } = useQuery({
+    ...sessionQuery,
+    queryFn: async ({ signal }) => {
+      // Upgrade the previous tab-only session once. New tokens stay in the HttpOnly cookie.
+      const legacyToken = sessionStorage.getItem(legacyKey)
+      try {
+        const current = await api('/api/auth/session', { method: 'POST', session: 'use', legacyToken, signal })
+        if (legacyToken) {
+          sessionStorage.removeItem(legacyKey)
+          if (current) channel.current?.postMessage('changed')
+        }
+        return current ?? null
+      } catch (error) {
+        if (error.status !== 401) throw error
+        sessionStorage.removeItem(legacyKey)
+        return null
       }
-    }
-    window.addEventListener('session-expired', expired)
-    return () => window.removeEventListener('session-expired', expired)
+    },
+    retry: false,
+    refetchOnWindowFocus: 'always',
   })
-  function start(session) {
+  const user = session?.user
+  useEffect(() => {
+    if (user) {
+      clearChallenge()
+      setModal(open => open === 'account' ? open : null)
+    } else {
+      setModal(open => open === 'account' ? null : open)
+    }
+  }, [user])
+  useEffect(() => {
+    // Share only a change notification. Each tab fetches the authenticated user itself.
+    const bus = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('krikbuzz.auth')
+    channel.current = bus
+    function refresh() {
+      client.cancelQueries(sessionQuery)
+      client.invalidateQueries(sessionQuery)
+    }
+    bus?.addEventListener('message', refresh)
+    window.addEventListener('session-expired', refresh)
+    return () => {
+      window.removeEventListener('session-expired', refresh)
+      bus?.close()
+      channel.current = null
+    }
+  }, [client])
+  useEffect(() => {
+    if (!session?.expiresAt) return
+    const remaining = Date.parse(session.expiresAt) - Date.now()
+    const timer = setTimeout(() => client.invalidateQueries(sessionQuery), Math.min(Math.max(remaining, 0) + 500, 2147483647))
+    return () => clearTimeout(timer)
+  }, [client, session?.expiresAt])
+  function updateSession(next) {
+    client.cancelQueries(sessionQuery)
+    client.setQueryData(sessionQuery.queryKey, next)
+    client.removeQueries({ queryKey: ['mine'] })
+    sessionStorage.removeItem(legacyKey)
     clearChallenge()
-    sessionStorage.setItem(key, session.token)
-    client.setQueryData(['user'], session.user)
-    setToken(session.token)
     setModal(null)
+    channel.current?.postMessage('changed')
+  }
+  function start(session) {
+    updateSession(session)
     toast.success('Signed in as ' + session.user.name)
   }
   const logout = useMutation({
-    mutationFn: () => api('/api/auth/logout', { method: 'POST', token }),
-    onSettled: clear,
-    onError: err => { if (err.status !== 401) toast.error('Signed out locally. Server logout could not be confirmed.') },
+    mutationFn: () => api('/api/auth/logout', { method: 'POST', session: 'use' }),
+    onSuccess: () => updateSession(null),
+    onError: err => {
+      if (err.status === 401) updateSession(null)
+      else toast.error('Could not sign out. Please try again.')
+    },
   })
   const close = () => setModal(null)
-  return <Session.Provider value={{ user: token ? user : null, token, signIn: () => setModal(challenge ? 'verify' : 'login'), account: () => setModal('account') }}>
+  return <Session.Provider value={{ user, restoring, signIn: () => setModal(challenge ? 'verify' : 'login'), account: () => setModal('account') }}>
     {children}
     {(modal === 'login' || modal === 'signup') &&
       <AuthForm key={modal} signup={modal === 'signup'} change={setModal} close={close} start={start} requestCode={requestCode} />}
@@ -94,7 +133,7 @@ function AuthForm({ signup, change, start, close, requestCode }) {
   const [problem, setProblem] = useState('')
   const auth = useMutation({
     gcTime: 0,
-    mutationFn: body => api('/api/auth/' + (signup ? 'signup' : 'login'), { body }),
+    mutationFn: body => signup ? api('/api/auth/signup', { body }) : api('/api/auth/login', { body, session: 'start' }),
     onSuccess: result => result.verificationId ? requestCode(result, signup) : start(result),
   })
   function submit(e) {
@@ -154,7 +193,7 @@ function VerifyEmail({ challenge, start, requestCode, close, edit }) {
   }, [])
   const verify = useMutation({
     gcTime: 0,
-    mutationFn: () => api('/api/auth/verify-email', { body: { email, verificationId, code } }),
+    mutationFn: () => api('/api/auth/verify-email', { session: 'start', body: { email, verificationId, code } }),
     onSuccess: start,
   })
   const resend = useMutation({

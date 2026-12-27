@@ -194,7 +194,7 @@ abstract class IntegrationTest {
         User user = new User("Fan", UUID.randomUUID() + "@test.local", "no-login", Role.FAN, Instant.now());
         user.verifyEmail(Instant.now());
         users.saveAndFlush(user);
-        return new Fan(user.getId(), jwt.issue(user));
+        return new Fan(user.getId(), jwt.issue(user).getTokenValue());
     }
 
     long count(String sql, Object... params) {

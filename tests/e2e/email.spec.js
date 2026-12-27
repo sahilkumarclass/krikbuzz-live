@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { inboxCode, newUser } from '../lib/client.js'
 
-test('email confirmation survives reload, rejects a wrong code and unlocks login', async ({ page }) => {
+test('email verification and login share a session across tabs, including logout', async ({ page, context, browser }) => {
   test.skip(!process.env.MAILPIT_URL, 'Requires a backend connected to an isolated Mailpit test inbox.')
   const { name, email, password } = newUser('Email Test')
-  await page.goto('/')
+  await page.goto('/match/549686c8-e049-479d-8832-a253a3438830/chat')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name: 'Create account' }).click()
@@ -34,10 +34,58 @@ test('email confirmation survives reload, rejects a wrong code and unlocks login
   const profile = page.getByRole('button', { name: 'My account' })
   await profile.click()
   await expect(dialog.getByText('Verified', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Sign out' }).click()
+  const session = (await context.cookies()).find(cookie => cookie.name === 'krikbuzz_session')
+  expect(session?.httpOnly).toBe(true)
+  expect(await page.evaluate(() => sessionStorage.getItem('krikbuzz.session'))).toBeNull()
+
+  const copied = page.url()
+  expect(new URL(copied).search).toBe('')
+  expect(new URL(copied).hash).toBe('')
+  const tab = await context.newPage()
+  await tab.goto(copied)
+  const otherProfile = tab.getByRole('button', { name: 'My account' })
+  await otherProfile.click()
+  await expect(tab.getByRole('dialog')).toContainText(email)
+
+  const guest = await browser.newPage()
+  await guest.goto(copied)
+  await expect(guest.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await guest.close()
+
+  await tab.getByRole('button', { name: 'Sign out' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(tab.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  expect((await context.cookies()).some(cookie => cookie.name === 'krikbuzz_session')).toBe(false)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await dialog.getByLabel('Email', { exact: true }).fill(email)
   await dialog.getByLabel('Password', { exact: true }).fill(password)
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(profile).toBeVisible()
+  await expect(otherProfile).toBeVisible()
+  await tab.reload()
+  await expect(otherProfile).toBeVisible()
+})
+
+test('reloading a signed-in tab upgrades its old JWT without putting it in the link', async ({ page, context }) => {
+  test.skip(!process.env.MAILPIT_URL, 'Requires a backend connected to an isolated Mailpit test inbox.')
+  const fan = newUser('Returning Fan')
+  const pending = await page.request.post('/api/auth/signup', { data: fan })
+  expect(pending.status()).toBe(202)
+  const { email, verificationId } = await pending.json()
+  const verified = await page.request.post('/api/auth/verify-email', {
+    data: { email, verificationId, code: await inboxCode(email) },
+  })
+  expect(verified.status()).toBe(200)
+  const { token } = await verified.json()
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await page.evaluate(jwt => sessionStorage.setItem('krikbuzz.session', jwt), token)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'My account' })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('krikbuzz.session'))).toBeNull()
+  expect(page.url().includes(token)).toBe(false)
+  const tab = await context.newPage()
+  await tab.goto(page.url())
+  await tab.getByRole('button', { name: 'My account' }).click()
+  await expect(tab.getByRole('dialog')).toContainText(email)
 })

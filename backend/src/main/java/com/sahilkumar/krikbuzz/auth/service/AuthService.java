@@ -107,7 +107,8 @@ public class AuthService {
     }
 
     private AuthResponse session(User user) {
-        return new AuthResponse(jwt.issue(user), UserResponse.of(user));
+        var token = jwt.issue(user);
+        return new AuthResponse(token.getTokenValue(), UserResponse.of(user), token.getExpiresAt());
     }
 
     public UserResponse me(String userId) {

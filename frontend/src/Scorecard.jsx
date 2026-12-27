@@ -16,9 +16,9 @@ export function useScorecard(id) {
 
 function Load({ m, players = false, existing }) {
   const client = useQueryClient()
-  const { user, token, signIn } = useSession()
+  const { user, signIn } = useSession()
   const load = useMutation({
-    mutationFn: () => api(matchPath(m.id) + (players ? '/scorecard' : '/info'), { method: 'POST', token }),
+    mutationFn: () => api(matchPath(m.id) + (players ? '/scorecard' : '/info'), { method: 'POST', session: 'use' }),
     onSuccess: detail => client.setQueryData(['scorecard', m.id], old => ({
       ...old, [players ? 'card' : 'info']: detail,
     })),

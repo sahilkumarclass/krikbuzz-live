@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -53,6 +55,61 @@ class AuthIT extends IntegrationTest {
         assertThat(challenge.has("code")).isFalse();
         assertThat(challenge.has("password")).isFalse();
         return challenge;
+    }
+
+    @Test
+    void browserSessionSurvivesNewTabsAndIsRevokedOnLogout() {
+        String email = "tabs@test.local";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Krikbuzz-Session", "use");
+        var guest = http.postForEntity("/api/auth/session", new HttpEntity<>(headers), JsonNode.class);
+        assertThat(guest.getStatusCode().value()).isEqualTo(204);
+
+        var pending = requestCode(email);
+        headers.set("X-Krikbuzz-Session", "start");
+        var verify = Map.of("email", email, "verificationId", pending.get("verificationId").asText(),
+                "code", mailbox.get(email));
+        var signedIn = http.postForEntity("/api/auth/verify-email", new HttpEntity<>(verify, headers), JsonNode.class);
+        assertThat(signedIn.getStatusCode().value()).isEqualTo(200);
+        assertThat(signedIn.getBody().has("token")).isFalse();
+        String setCookie = signedIn.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).startsWith("krikbuzz_session=").contains("Path=/api", "HttpOnly", "SameSite=Strict", "Max-Age=");
+
+        HttpHeaders tab = new HttpHeaders();
+        tab.set(HttpHeaders.COOKIE, setCookie.split(";", 2)[0]);
+        assertThat(http.postForEntity("/api/auth/logout", new HttpEntity<>(tab), JsonNode.class)
+                .getStatusCode().value()).isEqualTo(401);
+        tab.set("X-Krikbuzz-Session", "use");
+        var restored = http.postForEntity("/api/auth/session", new HttpEntity<>(tab), JsonNode.class);
+        assertThat(restored.getStatusCode().value()).isEqualTo(200);
+        assertThat(restored.getHeaders().containsKey(HttpHeaders.SET_COOKIE)).isFalse();
+        assertThat(restored.getBody()).isEqualTo(signedIn.getBody());
+        assertThat(restored.getBody().at("/user/email").asText()).isEqualTo(email);
+        assertThat(restored.getBody().hasNonNull("expiresAt")).isTrue();
+
+        var logout = http.postForEntity("/api/auth/logout", new HttpEntity<>(tab), JsonNode.class);
+        assertThat(logout.getStatusCode().value()).isEqualTo(204);
+        assertThat(logout.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+        assertThat(http.postForEntity("/api/auth/session", new HttpEntity<>(tab), JsonNode.class)
+                .getStatusCode().value()).isEqualTo(401);
+
+        var login = http.postForEntity("/api/auth/login", new HttpEntity<>(signup(email), headers), JsonNode.class);
+        assertThat(login.getStatusCode().value()).isEqualTo(200);
+        assertThat(login.getBody().has("token")).isFalse();
+        assertThat(login.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).startsWith("krikbuzz_session=");
+    }
+
+    @Test
+    void previousTabsCanUpgradeTheirBearerTokenWithoutIssuingANewJwt() {
+        var fan = fan();
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Krikbuzz-Session", "use");
+        headers.setBearerAuth(fan.token());
+        var result = http.postForEntity("/api/auth/session", new HttpEntity<>(headers), JsonNode.class);
+        assertThat(result.getStatusCode().value()).isEqualTo(200);
+        assertThat(result.getBody().has("token")).isFalse();
+        assertThat(result.getBody().at("/user/id").asText()).isEqualTo(fan.id().toString());
+        assertThat(result.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).startsWith("krikbuzz_session=" + fan.token() + ";");
     }
 
     @Test

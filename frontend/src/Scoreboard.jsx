@@ -29,10 +29,10 @@ function Team({ game, team }) {
 
 export default function Scoreboard({ m, offline }) {
   const [copied, setCopied] = useState(false)
-  const { user, token, signIn } = useSession()
+  const { user, signIn } = useSession()
   const client = useQueryClient()
   const refresh = useMutation({
-    mutationFn: () => api('/api/matches/refresh', { method: 'POST', token }),
+    mutationFn: () => api('/api/matches/refresh', { method: 'POST', session: 'use' }),
     onSuccess: games => {
       client.setQueryData(['matches'], games)
       toast.success('Scores refreshed from CricketData')

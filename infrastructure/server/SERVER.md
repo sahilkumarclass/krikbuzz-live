@@ -29,6 +29,8 @@ Allow the app time to start and apply its database migrations. Compose provides 
 
 For a private preview, add `-L 8080:127.0.0.1:8080` to your SSH command and open [the dashboard](http://localhost:8080) on your computer. For public access, configure an HTTPS reverse proxy on the VM that sends all paths to `127.0.0.1:8080`, preserving the host and supporting WebSocket upgrades on `/ws`. Keep database, Redis and management ports private.
 
+For shared browser sessions, serve the frontend and API on the same origin. Preserve the `Origin`, `Cookie` and `X-Krikbuzz-Session` request headers and the `Set-Cookie` response header. Avoid logging cookies and authorization headers.
+
 For updates, extract the new archive into the same directory and run `docker compose up -d --force-recreate app`. The archive excludes `.env`.
 
 ## Run the JAR with existing services
