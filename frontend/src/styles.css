@@ -155,6 +155,14 @@ body:has(dialog[open]) { overflow: hidden }
 .auth label { gap: 8px; font-size: 13px; color: #d5deeb; font-weight: 650 }
 .auth input { width: 100%; height: 44px; padding-inline: 13px; color: white; font-weight: 500; font-size: 14px }
 .password { position: relative }
+.password-field { display: grid; gap: 8px }
+.password-field small { line-height: 1.55 }
+.auth input.otp { font-size: 23px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: .35em; text-align: center; height: 55px; padding-left: calc(13px + .35em) }
+.verification-actions, .verified { display: flex; align-items: center; gap: 8px }
+.verification-actions { margin-top: 18px; justify-content: space-between }
+.verification-actions .link:disabled { color: var(--muted) }
+.verified { color: var(--accent); margin-top: 6px }
+.auth p.error { margin: 0 }
 .password input { padding-right: 50px }
 .password button { position: absolute; top: 5px; right: 5px }
 .switch-auth { margin-top: 20px; text-align: center; font-size: 13px; color: var(--muted) }

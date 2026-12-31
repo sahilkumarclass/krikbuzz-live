@@ -10,10 +10,10 @@ import { useChat } from './live'
 const prompts = ['What’s the score?', 'Which series?', 'When does it start?']
 
 export function Ask({ m }) {
-  const { user, token, signIn } = useSession()
+  const { user, signIn } = useSession()
   const [question, setQuestion] = useState('')
   const ask = useMutation({
-    mutationFn: question => api(matchPath(m.id) + '/ask', { body: { question }, token }),
+    mutationFn: question => api(matchPath(m.id) + '/ask', { body: { question }, session: 'use' }),
     onSuccess: () => setQuestion(''),
   })
   function send(text) {
@@ -41,7 +41,7 @@ export function Ask({ m }) {
 }
 
 export function Chat({ m }) {
-  const { user, token, signIn } = useSession()
+  const { user, signIn } = useSession()
   const client = useQueryClient()
   const [text, setText] = useState('')
   const [older, setOlder] = useState([])
@@ -55,7 +55,7 @@ export function Chat({ m }) {
     onSuccess: data => setOlder(mergeChat(data.messages, messages)),
   })
   const send = useMutation({
-    mutationFn: body => api(matchPath(m.id) + '/chat', { token, body }),
+    mutationFn: body => api(matchPath(m.id) + '/chat', { session: 'use', body }),
     onSuccess: message => {
       setText('')
       follow.current = true

@@ -1,4 +1,8 @@
 package com.sahilkumar.krikbuzz.auth.dto;
 
-public record AuthResponse(String token, UserResponse user) {
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Instant;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record AuthResponse(String token, UserResponse user, Instant expiresAt) implements LoginResult {
 }

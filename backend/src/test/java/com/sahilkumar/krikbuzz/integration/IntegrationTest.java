@@ -1,17 +1,22 @@
 package com.sahilkumar.krikbuzz.integration;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.sahilkumar.krikbuzz.ai.provider.LlmClient;
 import com.sahilkumar.krikbuzz.ai.provider.LlmClientFactory;
+import com.sahilkumar.krikbuzz.auth.service.JwtService;
 import com.sahilkumar.krikbuzz.ball.dto.BallEvent;
-import com.sahilkumar.krikbuzz.ball.service.BallDeliveryService;
 import com.sahilkumar.krikbuzz.ball.service.BallDeliveryService.Trigger;
+import com.sahilkumar.krikbuzz.ball.service.BallDeliveryService;
 import com.sahilkumar.krikbuzz.config.AppProperties;
 import com.sahilkumar.krikbuzz.cricket.BallGenerator;
 import com.sahilkumar.krikbuzz.cricket.DeliveryGenerator;
 import com.sahilkumar.krikbuzz.cricket.DeliveryOutcome;
 import com.sahilkumar.krikbuzz.match.dto.MatchSnapshot;
 import com.sahilkumar.krikbuzz.match.service.MatchQueryService;
-import com.fasterxml.jackson.databind.JsonNode;
+import com.sahilkumar.krikbuzz.user.entity.Role;
+import com.sahilkumar.krikbuzz.user.entity.User;
+import com.sahilkumar.krikbuzz.user.repository.UserRepository;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +145,8 @@ abstract class IntegrationTest {
     @Autowired MatchQueryService matches;
     @Autowired ScriptedGenerator generator;
     @Autowired FakeLlm llm;
+    @Autowired UserRepository users;
+    @Autowired JwtService jwt;
 
     @BeforeEach
     void resetDoubles() {
@@ -182,10 +189,12 @@ abstract class IntegrationTest {
         return http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
     }
 
+    // Seed verified fans directly for match tests that need many accounts from one test IP.
     Fan fan() {
-        JsonNode body = call(HttpMethod.POST, "/api/auth/signup", null,
-                Map.of("email", UUID.randomUUID() + "@test.local", "password", "SecurePassword123!", "name", "Fan")).getBody();
-        return new Fan(UUID.fromString(body.path("user").path("id").asText()), body.path("token").asText());
+        User user = new User("Fan", UUID.randomUUID() + "@test.local", "no-login", Role.FAN, Instant.now());
+        user.verifyEmail(Instant.now());
+        users.saveAndFlush(user);
+        return new Fan(user.getId(), jwt.issue(user).getTokenValue());
     }
 
     long count(String sql, Object... params) {

@@ -26,6 +26,7 @@ public class User implements Persistable<UUID> {
     private Role role;
     private Instant createdAt;
     private Instant updatedAt;
+    private Instant emailVerifiedAt;
 
     public User(String name, String email, String passwordHash, Role role, Instant now) {
         this.id = UUID.randomUUID();
@@ -37,7 +38,12 @@ public class User implements Persistable<UUID> {
         this.updatedAt = now;
     }
 
-    /** Users are only ever inserted through the repository, so skip the existence SELECT. */
+    public void verifyEmail(Instant now) {
+        emailVerifiedAt = now;
+        updatedAt = now;
+    }
+
+    /** Repository saves insert new users. Changes to managed users use JPA dirty checking. */
     @Override
     public boolean isNew() {
         return true;

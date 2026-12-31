@@ -1,5 +1,6 @@
 package com.sahilkumar.krikbuzz.config;
 
+import com.sahilkumar.krikbuzz.auth.BrowserSessions;
 import com.sahilkumar.krikbuzz.auth.service.TokenRevocationService;
 import com.sahilkumar.krikbuzz.common.ApiErrorWriter;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -41,11 +42,11 @@ public class SecurityConfig {
     public static final String ISSUER = "krikbuzz-live";
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, ApiErrorWriter errors) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, ApiErrorWriter errors, BrowserSessions sessions) throws Exception {
         String[] frontend = {"/", "/index.html", "/ball.svg", "/stadium.webp", "/assets/**",
                 "/match/*", "/match/*/chat", "/match/*/scorecard"};
         return http
-                // Bearer tokens are never sent automatically by a browser, so there is no CSRF vector to protect.
+                // Cookie authentication requires a non-simple header in BrowserSessions.
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -53,13 +54,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, frontend).permitAll()
                         .requestMatchers(HttpMethod.HEAD, frontend).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/session",
+                                "/api/auth/verify-email", "/api/auth/resend-verification").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/matches/*/predictions/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/**", "/ws").permitAll()
                         .requestMatchers("/error", "/actuator/**").permitAll() // actuator is on the internal port only
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
+                        .bearerTokenResolver(sessions)
                         .jwt(j -> j.jwtAuthenticationConverter(authenticationConverter()))
                         .authenticationEntryPoint((req, res, e) -> errors.write(req, res,
                                 HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Sign in to continue."))
@@ -107,6 +110,10 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(ISSUER),
+                // A token issued before email verification was introduced cannot bypass the new login step.
+                jwt -> "ADMIN".equals(jwt.getClaimAsString("role")) || Boolean.TRUE.equals(jwt.getClaim("email_verified"))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Verify your email", null)),
                 jwt -> jwt.getId() == null || revocations.isRevoked(jwt.getId())
                         ? OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Token revoked", null))
                         : OAuth2TokenValidatorResult.success()));
@@ -118,7 +125,7 @@ public class SecurityConfig {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(props.frontendOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
-        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", BrowserSessions.HEADER));
         cors.setExposedHeaders(List.of("Retry-After"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);

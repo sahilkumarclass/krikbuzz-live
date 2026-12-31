@@ -31,7 +31,7 @@ const tabs = [
 ]
 
 function Header({ games, status }) {
-  const { user, signIn, account } = useSession()
+  const { user, restoring, signIn, account } = useSession()
   return <header>
     <div className="wrap top">
       <Link to="/" className="brand" aria-label="Krikbuzz home">
@@ -45,7 +45,7 @@ function Header({ games, status }) {
         })}
       </nav>
       <div className="actions">
-        {user ? <button className="profile" aria-label="My account" onClick={account}>
+        {restoring ? <Spinner /> : user ? <button className="profile" aria-label="My account" onClick={account}>
           <span className="avatar">{user.name.slice(0, 1)}</span><b>{user.name.split(' ')[0]}</b><ChevronDown size={15} />
         </button> : <button className="primary login" onClick={signIn}><UserRound size={16} />Sign in</button>}
       </div>
