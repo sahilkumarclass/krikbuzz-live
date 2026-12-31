@@ -135,7 +135,7 @@ The feed provides match snapshots without individual deliveries. The legacy ball
 
 ## Email verification and passwords
 
-1. Submit a display name, email and password. New passwords require at least 15 characters and must fit within bcrypt's 72-byte limit. The API rejects predictable patterns and passwords containing the email address. The signup form also checks that both password entries match.
+1. Submit a display name, email and password. New passwords require at least 8 characters and must fit within bcrypt's 72-byte limit. The API rejects predictable patterns and passwords containing the email address. The signup form also checks that both password entries match.
 2. Enter the six-digit code from the email in the browser that requested it. Each code lasts **10 minutes** and allows **five guesses**. Request a replacement after 60 seconds. Only the latest challenge is valid.
 3. Successful verification consumes the code, records the verification time in PostgreSQL and starts a signed-in session. Pending signups live in Redis with a password hash and a keyed code digest. A failed or abandoned signup creates no user.
 

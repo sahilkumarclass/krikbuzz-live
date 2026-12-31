@@ -14,7 +14,7 @@ test('email verification and login share a session across tabs, including logout
   await dialog.getByLabel('Password', { exact: true }).fill('short')
   await dialog.getByLabel('Confirm password').fill('short')
   await send.click()
-  await expect(dialog.getByRole('alert')).toContainText('15 characters')
+  await expect(dialog.getByRole('alert')).toContainText('8 characters')
   await dialog.getByLabel('Password', { exact: true }).fill(password)
   await send.click()
   await expect(dialog.getByRole('alert')).toContainText('do not match')

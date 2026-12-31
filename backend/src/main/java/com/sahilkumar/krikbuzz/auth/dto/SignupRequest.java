@@ -18,9 +18,9 @@ public record SignupRequest(
         @NotBlank(message = "Password is required.") String password,
         @NotBlank(message = "Name is required.") @Size(max = 60, message = "Name must be at most 60 characters.") String name) {
 
-    @AssertTrue(message = "Use at least 15 characters for your password.")
+    @AssertTrue(message = "Use at least 8 characters for your password.")
     public boolean isPasswordLongEnough() {
-        return password == null || password.codePointCount(0, password.length()) >= 15;
+        return password == null || password.codePointCount(0, password.length()) >= 8;
     }
 
     @AssertTrue(message = "Password exceeds the 72-byte limit. Try a shorter passphrase.")

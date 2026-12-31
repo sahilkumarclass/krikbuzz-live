@@ -4,7 +4,9 @@ import { passwordProblem } from './password'
 describe('new password validation', () => {
   it('accepts a long passphrase and counts Unicode code points', () => {
     expect(passwordProblem('A warm day at the oval')).toBe('')
-    expect(passwordProblem('yesterday at 🏏')).toContain('15')
+    expect(passwordProblem('ovalfan')).toContain('8')
+    expect(passwordProblem('ovalfan🏏')).toBe('')
+    expect(passwordProblem('some8!xy')).toBe('')
   })
   it('guards the bcrypt byte limit', () => {
     expect(passwordProblem('passphrase with ' + '🏏'.repeat(14))).toBe('')

@@ -164,7 +164,7 @@ function AuthForm({ signup, change, start, close, requestCode }) {
             {show ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
-        {signup && <small id="password-hint">Use a unique passphrase of at least 15 characters, up to 72 bytes.</small>}
+        {signup && <small id="password-hint">Use a unique passphrase of at least 8 characters, up to 72 bytes.</small>}
       </div>
       {signup && <label>Confirm password<input type={show ? 'text' : 'password'} name="confirm" required maxLength={200}
         autoComplete="new-password" /></label>}

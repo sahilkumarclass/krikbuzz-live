@@ -1,6 +1,6 @@
 // Keep the client hints in sync with SignupRequest. The API enforces the policy independently.
 export function passwordProblem(password, email) {
-  if ([...password].length < 15) return 'Use at least 15 characters for your password.'
+  if ([...password].length < 8) return 'Use at least 8 characters for your password.'
   if (new TextEncoder().encode(password).length > 72) return 'Password exceeds the 72-byte limit. Try a shorter passphrase.'
   const value = password.toLowerCase().trim()
   const compact = value.replace(/[^a-z0-9]/g, '')
